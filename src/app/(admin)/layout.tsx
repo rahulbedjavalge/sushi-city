@@ -2,24 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-
-const TOKEN_KEY = "admin_token";
+import { getAdminToken, setAdminToken, clearAdminToken } from "@/lib/adminToken";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState("");
 
   useEffect(() => {
-    const saved = localStorage.getItem(TOKEN_KEY) || "";
-    setToken(saved);
+    setToken(getAdminToken());
   }, []);
 
   function saveToken() {
-    localStorage.setItem(TOKEN_KEY, token);
+    setAdminToken(token);
     alert("Admin token saved on this browser ✅");
   }
 
-  function clearToken() {
-    localStorage.removeItem(TOKEN_KEY);
+  function clearTokenNow() {
+    clearAdminToken();
     setToken("");
     alert("Admin token cleared");
   }
@@ -61,13 +59,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <button className="border rounded-lg px-3 py-2 text-sm" onClick={saveToken}>
               Save
             </button>
-            <button className="border rounded-lg px-3 py-2 text-sm" onClick={clearToken}>
+            <button className="border rounded-lg px-3 py-2 text-sm" onClick={clearTokenNow}>
               Clear
             </button>
           </div>
 
           <div className="text-xs opacity-60">
-            This is MVP security. Next we can add proper Supabase Auth for admin login.
+            MVP security. Next upgrade: Supabase Auth admin login + RLS.
           </div>
         </div>
       </aside>

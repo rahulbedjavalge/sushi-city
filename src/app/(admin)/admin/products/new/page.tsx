@@ -2,23 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
+import ImageUploader from "@/components/ImageUploader";
+import { getAdminToken } from "@/lib/adminToken";
 
 type Category = { id: string; name: string };
 
 export default function AdminNewProductPage() {
-  const [adminToken, setAdminToken] = useState("");
-
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryId, setCategoryId] = useState<string>("");
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [priceEuros, setPriceEuros] = useState("7.90");
+
   const [imageUrl, setImageUrl] = useState("");
 
   const [status, setStatus] = useState<string>("");
 
-  // load categories for dropdown
+  // Load categories
   useEffect(() => {
     async function loadCats() {
       const { data, error } = await supabase
@@ -27,7 +28,6 @@ export default function AdminNewProductPage() {
         .order("sort_order", { ascending: true });
 
       if (error) {
-        console.error(error);
         setStatus("Failed to load categories: " + error.message);
         return;
       }
@@ -40,14 +40,15 @@ export default function AdminNewProductPage() {
     e.preventDefault();
     setStatus("Saving...");
 
-    // Convert "7.90" or "7,90" to cents
+    const adminToken = getAdminToken();
+    if (!adminToken) {
+      setStatus("Admin token missing. Save it in the sidebar first.");
+      return;
+    }
+
     const normalized = priceEuros.replace(",", ".");
     const price = Math.round(Number(normalized) * 100);
 
-    if (!adminToken) {
-      setStatus("Please enter Admin Token");
-      return;
-    }
     if (!name.trim()) {
       setStatus("Name is required");
       return;
@@ -72,16 +73,23 @@ export default function AdminNewProductPage() {
       }),
     });
 
-    const json = await res.json();
-
+    const text = await res.text();
     if (!res.ok) {
-      setStatus("Error: " + (json?.error ? JSON.stringify(json.error) : "Unknown error"));
+      setStatus(`Error ${res.status}: ${text || "Empty response"}`);
       return;
     }
 
-    setStatus("Saved ✅ Product ID: " + json.product_id);
+    let json: any = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
 
-    // reset form (keep token)
+    setStatus("Saved ✅ Product ID: " + (json?.product_id ?? "unknown"));
+
+    // reset (keep categories)
+    setCategoryId("");
     setName("");
     setDescription("");
     setPriceEuros("7.90");
@@ -91,22 +99,13 @@ export default function AdminNewProductPage() {
   return (
     <div className="p-6 max-w-xl space-y-4">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold">Admin: Add Product</h1>
-        <p className="text-sm opacity-70">Adds a product into Supabase (secure API)</p>
+        <h1 className="text-2xl font-bold">Add Product</h1>
+        <p className="text-sm opacity-70">
+          Uses admin token saved in sidebar.
+        </p>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-3">
-        <div>
-          <label className="text-sm">Admin Token</label>
-          <input
-            className="w-full border rounded-lg p-2"
-            value={adminToken}
-            onChange={(e) => setAdminToken(e.target.value)}
-            placeholder="Enter ADMIN_TOKEN"
-            type="password"
-          />
-        </div>
-
         <div>
           <label className="text-sm">Category</label>
           <select
@@ -153,18 +152,8 @@ export default function AdminNewProductPage() {
           />
         </div>
 
-        <div>
-          <label className="text-sm">Image URL (temporary)</label>
-          <input
-            className="w-full border rounded-lg p-2"
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            placeholder="https://..."
-          />
-          <p className="text-xs opacity-60 mt-1">
-            Next step we will replace this with real upload to Supabase Storage.
-          </p>
-        </div>
+        {/* Image uploader component */}
+        <ImageUploader value={imageUrl} onChange={setImageUrl} />
 
         <button className="rounded-xl border px-4 py-2 font-medium" type="submit">
           Save Product
@@ -172,10 +161,6 @@ export default function AdminNewProductPage() {
       </form>
 
       {status ? <div className="text-sm opacity-80 whitespace-pre-wrap">{status}</div> : null}
-
-      <div className="text-sm">
-        Test URL: <span className="font-mono">/admin/products/new</span>
-      </div>
     </div>
   );
 }
