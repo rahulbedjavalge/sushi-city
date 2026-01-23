@@ -164,3 +164,6 @@ export default function AdminNewProductPage() {
     </div>
   );
 }
+
+
+#new <code></code>
